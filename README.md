@@ -17,22 +17,13 @@ A lightweight, client-side SQLite database viewer that runs entirely in the brow
 No npm required — uses Node.js built-in modules only:
 
 ```bash
-node serve.js          # http://localhost:3000
-node serve.js 8080     # custom port
+pnpm dev
 ```
 
 ## Deploy to Cloudflare Pages
 
-**Option A — Dashboard**
-
-1. Push this repo to GitHub
-2. Go to [Cloudflare Pages](https://pages.cloudflare.com) → Create a project → Connect GitHub
-3. Build command: *(leave empty)*  Output directory: `.`
-
-**Option B — CLI**
-
 ```bash
-npx wrangler pages deploy .
+pnpm ship
 ```
 
 ## Stack
