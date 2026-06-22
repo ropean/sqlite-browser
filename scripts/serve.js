@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Local dev server — no npm install needed, uses Node.js built-ins only.
-// Usage: node serve.js [port]
+// Usage: node scripts/serve.js [port]
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = parseInt(process.argv[2], 10) || 3000;
-const ROOT = __dirname;
+const PORT = parseInt(process.argv[2], 10) || 5200;
+const ROOT = path.join(__dirname, '..', 'public');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
