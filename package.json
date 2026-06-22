@@ -1,0 +1,24 @@
+{
+  "name": "sqlite-browser",
+  "version": "0.0.1",
+  "description": "Sqlite browser",
+  "homepage": "https://github.com/ropean/sqlite-browser#readme",
+  "bugs": {
+    "url": "https://github.com/ropean/sqlite-browser/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ropean/sqlite-browser.git"
+  },
+  "license": "ISC",
+  "author": "ropean",
+  "type": "commonjs",
+  "main": "scripts/serve.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "node scripts/serve.js",
+    "ship": "wrangler pages deploy ./public --project-name=sqlite-browser --branch=main --commit-dirty=true"
+  }
+}

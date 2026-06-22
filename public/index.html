@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite Browser</title>
+<link rel="icon" href="./logo.svg" type="image/svg+xml">
+<link rel="shortcut icon" href="./favicon.ico">
 <script src="./support.js"></script>
 </head>
 <body>
@@ -22,6 +25,18 @@ html,body{margin:0;height:100%;}
 input::placeholder,textarea::placeholder{color:#5a5a5a;}
 input:focus,textarea:focus{outline:none;}
 @keyframes spin{to{transform:rotate(360deg);}}
+@media(max-width:768px){
+  .tb-filename{display:none!important;}
+  .tb-lang{display:none!important;}
+  .sidebar{position:fixed!important;left:0;top:52px;bottom:0;z-index:100;transform:translateX(-100%);transition:transform .2s ease;box-shadow:4px 0 24px rgba(0,0,0,.5);}
+  .sidebar.open{transform:translateX(0);}
+  .sidebar-overlay{display:block!important;}
+  .schema-panel{display:none!important;}
+  .center-col{min-width:0!important;}
+  .data-search{width:140px!important;}
+  .sql-textarea{min-height:120px!important;}
+}
+.sidebar-overlay{display:none;position:fixed;inset:0;top:52px;z-index:99;background:rgba(0,0,0,.45);}
 </style>
 </helmet>
 <div style="position:fixed;inset:0;display:flex;flex-direction:column;background:#171717;color:#fafafa;font-family:'Hanken Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased;">
@@ -29,36 +44,42 @@ input:focus,textarea:focus{outline:none;}
   <input type="file" ref="{{ setFileRef }}" onChange="{{ onFileChange }}" accept=".sqlite,.db,.sqlite3" style="display:none;">
 
   <!-- TOP TOOLBAR -->
-  <div style="height:52px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;background:#0f0f0f;border-bottom:1px solid #2e2e2e;">
-    <div style="display:flex;align-items:center;gap:9px;">
+  <div style="height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:#0f0f0f;border-bottom:1px solid #2e2e2e;">
+    <button onClick="{{ onToggleSidebar }}" style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;background:transparent;border:1px solid #2e2e2e;border-radius:7px;cursor:pointer;flex:none;" style-hover="border-color:#4d4d4d;">
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><rect y="3" width="20" height="2" rx="1" fill="#b4b4b4"></rect><rect y="9" width="20" height="2" rx="1" fill="#b4b4b4"></rect><rect y="15" width="20" height="2" rx="1" fill="#b4b4b4"></rect></svg>
+    </button>
+    <div style="display:flex;align-items:center;gap:9px;flex:none;">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5" rx="8" ry="3" stroke="#3ecf8e" stroke-width="1.6"></ellipse><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5" stroke="#3ecf8e" stroke-width="1.6"></path><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" stroke="#3ecf8e" stroke-width="1.6"></path></svg>
-      <span style="font-size:13px;font-weight:500;letter-spacing:-0.16px;">SQLite Browser</span>
+      <span style="font-size:13px;font-weight:500;letter-spacing:-0.16px;white-space:nowrap;">SQLite Browser</span>
     </div>
-    <div style="width:1px;height:18px;background:#2e2e2e;"></div>
-    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-      <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:12.5px;color:#fafafa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;">{{ fileNameDisplay }}</span>
+    <div style="width:1px;height:18px;background:#2e2e2e;flex:none;"></div>
+    <div class="tb-filename" style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;">
+      <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:12.5px;color:#fafafa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;">{{ fileNameDisplay }}</span>
       <sc-if value="{{ hasFile }}" hint-placeholder-val="{{ false }}">
-        <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:11px;color:#898989;border:1px solid #2e2e2e;border-radius:5px;padding:1px 7px;white-space:nowrap;">{{ fileSize }}</span>
+        <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:11px;color:#898989;border:1px solid #2e2e2e;border-radius:5px;padding:1px 7px;white-space:nowrap;flex:none;">{{ fileSize }}</span>
       </sc-if>
       <sc-if value="{{ isDirty }}" hint-placeholder-val="{{ false }}">
-        <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#f0a92c;white-space:nowrap;"><span style="width:6px;height:6px;border-radius:50%;background:#f0a92c;"></span>未保存</span>
+        <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#f0a92c;white-space:nowrap;flex:none;"><span style="width:6px;height:6px;border-radius:50%;background:#f0a92c;"></span>{{ L_unsaved }}</span>
       </sc-if>
     </div>
     <div style="flex:1;"></div>
-    <button onClick="{{ onOpenClick }}" style="display:flex;align-items:center;gap:6px;background:#0f0f0f;color:#fafafa;border:1px solid #363636;border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;">打开新文件</button>
-    <button onClick="{{ onExport }}" style="display:flex;align-items:center;gap:6px;background:#0f0f0f;color:#3ecf8e;border:1px solid rgba(62,207,142,0.3);border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;" style-hover="border-color:rgba(62,207,142,0.55);background:rgba(62,207,142,0.06);">导出 .sqlite</button>
+    <button class="tb-lang" onClick="{{ onToggleLang }}" style="display:flex;align-items:center;background:#0f0f0f;color:#898989;border:1px solid #2e2e2e;border-radius:9999px;padding:6px 14px;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none;" style-hover="border-color:#4d4d4d;color:#fafafa;">{{ L_langToggle }}</button>
+    <button onClick="{{ onOpenClick }}" style="display:flex;align-items:center;gap:6px;background:#0f0f0f;color:#fafafa;border:1px solid #363636;border-radius:9999px;padding:6px 14px;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none;" style-hover="border-color:#4d4d4d;">{{ L_openFile }}</button>
+    <button onClick="{{ onExport }}" style="display:flex;align-items:center;gap:6px;background:#0f0f0f;color:#3ecf8e;border:1px solid rgba(62,207,142,0.3);border-radius:9999px;padding:6px 14px;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;flex:none;" style-hover="border-color:rgba(62,207,142,0.55);background:rgba(62,207,142,0.06);">{{ L_exportSqlite }}</button>
   </div>
 
   <!-- MAIN ROW -->
-  <div style="flex:1;display:flex;min-height:0;">
+  <div style="flex:1;display:flex;min-height:0;position:relative;">
+
+    <div class="sidebar-overlay" onClick="{{ onCloseSidebar }}"></div>
 
     <!-- SIDEBAR -->
-    <div style="width:200px;flex:none;background:#171717;border-right:1px solid #2e2e2e;display:flex;flex-direction:column;min-height:0;">
+    <div class="sidebar {{ mobileSidebarClass }}" style="width:200px;flex:none;background:#171717;border-right:1px solid #2e2e2e;display:flex;flex-direction:column;min-height:0;">
       <div style="padding:10px;border-bottom:1px solid #242424;">
-        <input value="{{ tableSearch }}" onChange="{{ onTableSearch }}" placeholder="搜索表…" style="width:100%;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:6px;padding:6px 9px;color:#fafafa;font-size:12.5px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
+        <input value="{{ tableSearch }}" onChange="{{ onTableSearch }}" placeholder="{{ L_searchTables }}" style="width:100%;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:6px;padding:6px 9px;color:#fafafa;font-size:12.5px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
       </div>
       <div style="flex:1;overflow:auto;padding:8px 8px 16px;">
-        <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;padding:6px 6px 4px;text-transform:uppercase;">Tables · {{ tableCount }}</div>
+        <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;padding:6px 6px 4px;text-transform:uppercase;">{{ L_tablesHeader }}</div>
         <sc-for list="{{ tablesList }}" as="t" hint-placeholder-count="0">
           <div onClick="{{ t.onClick }}" style="{{ t.rowStyle }}" style-hover="background:#202020;">
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;{{ t.nameStyle }}">{{ t.name }}</span>
@@ -66,10 +87,10 @@ input:focus,textarea:focus{outline:none;}
           </div>
         </sc-for>
         <sc-if value="{{ noTables }}" hint-placeholder-val="{{ false }}">
-          <div style="padding:8px 6px;font-size:12px;color:#5a5a5a;">无匹配的表</div>
+          <div style="padding:8px 6px;font-size:12px;color:#5a5a5a;">{{ L_noTablesMatch }}</div>
         </sc-if>
         <sc-if value="{{ hasViews }}" hint-placeholder-val="{{ false }}">
-          <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;padding:14px 6px 4px;text-transform:uppercase;display:flex;align-items:center;gap:6px;">Views · {{ viewCount }}</div>
+          <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;padding:14px 6px 4px;text-transform:uppercase;display:flex;align-items:center;gap:6px;">{{ L_viewsHeader }}</div>
           <sc-for list="{{ viewsList }}" as="t" hint-placeholder-count="0">
             <div onClick="{{ t.onClick }}" style="{{ t.rowStyle }}" style-hover="background:#202020;">
               <span style="display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;{{ t.nameStyle }}"><span style="color:#7b61ff;font-size:10px;">◇</span>{{ t.name }}</span>
@@ -81,17 +102,17 @@ input:focus,textarea:focus{outline:none;}
     </div>
 
     <!-- CENTER -->
-    <div style="flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;">
+    <div class="center-col" style="flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;">
 
       <!-- EMPTY / DROPZONE -->
       <sc-if value="{{ notDbLoaded }}" hint-placeholder-val="{{ true }}">
         <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:40px;">
           <div onClick="{{ onOpenClick }}" onDrop="{{ onDrop }}" onDragOver="{{ onDragOver }}" onDragLeave="{{ onDragLeave }}" style="{{ dropzoneStyle }}">
             <svg width="46" height="46" viewBox="0 0 24 24" fill="none" style="margin-bottom:18px;"><ellipse cx="12" cy="5" rx="8" ry="3" stroke="#3ecf8e" stroke-width="1.4"></ellipse><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5" stroke="#3ecf8e" stroke-width="1.4"></path><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" stroke="#3ecf8e" stroke-width="1.4" opacity="0.5"></path></svg>
-            <div style="font-size:18px;color:#fafafa;margin-bottom:8px;">拖拽 SQLite 文件到此处</div>
-            <div style="font-size:13.5px;color:#898989;">或点击选择文件 · 支持 .sqlite / .db / .sqlite3</div>
+            <div style="font-size:18px;color:#fafafa;margin-bottom:8px;">{{ L_dropHere }}</div>
+            <div style="font-size:13.5px;color:#898989;">{{ L_dropSubtitle }}</div>
             <sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
-              <div style="margin-top:20px;display:flex;align-items:center;gap:9px;color:#3ecf8e;font-size:13px;"><span style="width:14px;height:14px;border:2px solid rgba(62,207,142,0.25);border-top-color:#3ecf8e;border-radius:50%;animation:spin 0.7s linear infinite;"></span>正在加载数据库…</div>
+              <div style="margin-top:20px;display:flex;align-items:center;gap:9px;color:#3ecf8e;font-size:13px;"><span style="width:14px;height:14px;border:2px solid rgba(62,207,142,0.25);border-top-color:#3ecf8e;border-radius:50%;animation:spin 0.7s linear infinite;"></span>{{ L_loading }}</div>
             </sc-if>
             <sc-if value="{{ loadError }}" hint-placeholder-val="{{ false }}">
               <div style="margin-top:18px;color:#f5685e;font-size:13px;background:rgba(245,104,94,0.08);border:1px solid rgba(245,104,94,0.25);border-radius:7px;padding:8px 12px;">{{ loadError }}</div>
@@ -107,10 +128,10 @@ input:focus,textarea:focus{outline:none;}
 
           <!-- TABS -->
           <div style="height:46px;flex:none;border-bottom:1px solid #2e2e2e;display:flex;align-items:center;gap:6px;padding:0 12px;background:#171717;">
-            <button onClick="{{ onTabData }}" style="{{ tabDataStyle }}">数据浏览</button>
-            <button onClick="{{ onTabSql }}" style="{{ tabSqlStyle }}">SQL 编辑器</button>
+            <button onClick="{{ onTabData }}" style="{{ tabDataStyle }}">{{ L_tabData }}</button>
+            <button onClick="{{ onTabSql }}" style="{{ tabSqlStyle }}">{{ L_tabSql }}</button>
             <div style="flex:1;"></div>
-            <button onClick="{{ onToggleSchema }}" title="切换结构面板" style="display:flex;align-items:center;gap:6px;background:transparent;color:{{ schemaBtnColor }};border:1px solid #2e2e2e;border-radius:6px;padding:5px 11px;font-size:12.5px;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6"></rect><path d="M3 9h18M14 9v11" stroke="currentColor" stroke-width="1.6"></path></svg>结构</button>
+            <button onClick="{{ onToggleSchema }}" title="{{ L_schemaBtn }}" style="display:flex;align-items:center;gap:6px;background:transparent;color:{{ schemaBtnColor }};border:1px solid #2e2e2e;border-radius:6px;padding:5px 11px;font-size:12.5px;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6"></rect><path d="M3 9h18M14 9v11" stroke="currentColor" stroke-width="1.6"></path></svg>{{ L_schemaBtn }}</button>
           </div>
 
           <!-- DATA TAB -->
@@ -119,9 +140,9 @@ input:focus,textarea:focus{outline:none;}
 
               <sc-if value="{{ isDirty }}" hint-placeholder-val="{{ false }}">
                 <div style="flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px;background:rgba(240,169,44,0.08);border-bottom:1px solid rgba(240,169,44,0.22);">
-                  <span style="font-size:12.5px;color:#f0a92c;">数据已修改，尚未保存到文件。</span>
+                  <span style="font-size:12.5px;color:#f0a92c;">{{ L_unsavedBanner }}</span>
                   <div style="flex:1;"></div>
-                  <button onClick="{{ onExport }}" style="background:#3ecf8e;color:#0f0f0f;border:none;border-radius:6px;padding:5px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;">保存并下载</button>
+                  <button onClick="{{ onExport }}" style="background:#3ecf8e;color:#0f0f0f;border:none;border-radius:6px;padding:5px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;">{{ L_saveDownload }}</button>
                 </div>
               </sc-if>
 
@@ -129,28 +150,28 @@ input:focus,textarea:focus{outline:none;}
               <div style="flex:none;display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #242424;flex-wrap:wrap;">
                 <div style="position:relative;display:flex;align-items:center;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="position:absolute;left:9px;pointer-events:none;"><circle cx="11" cy="11" r="7" stroke="#898989" stroke-width="1.8"></circle><path d="m20 20-3-3" stroke="#898989" stroke-width="1.8"></path></svg>
-                  <input value="{{ globalSearch }}" onChange="{{ onGlobalSearch }}" placeholder="搜索全部列…" style="width:220px;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:6px;padding:6px 10px 6px 28px;color:#fafafa;font-size:13px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
+                  <input value="{{ globalSearch }}" onChange="{{ onGlobalSearch }}" placeholder="{{ L_searchAll }}" class="data-search" style="width:220px;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:6px;padding:6px 10px 6px 28px;color:#fafafa;font-size:13px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
                 </div>
                 <span style="font-size:12.5px;color:#898989;font-family:'Source Code Pro',Menlo,monospace;">{{ rangeText }}</span>
                 <div style="flex:1;"></div>
                 <sc-if value="{{ hasSelection }}" hint-placeholder-val="{{ false }}">
-                  <button onClick="{{ onBatchDelete }}" style="display:flex;align-items:center;gap:6px;background:rgba(245,104,94,0.08);color:#f5685e;border:1px solid rgba(245,104,94,0.3);border-radius:6px;padding:5px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;">删除选中 ({{ selectionCount }})</button>
+                  <button onClick="{{ onBatchDelete }}" style="display:flex;align-items:center;gap:6px;background:rgba(245,104,94,0.08);color:#f5685e;border:1px solid rgba(245,104,94,0.3);border-radius:6px;padding:5px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;">{{ L_deleteSelected }}</button>
                 </sc-if>
                 <sc-if value="{{ canEdit }}" hint-placeholder-val="{{ false }}">
-                  <button onClick="{{ onShowAddRow }}" style="display:flex;align-items:center;gap:5px;background:#0f0f0f;color:#fafafa;border:1px solid #363636;border-radius:6px;padding:5px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;"><span style="color:#3ecf8e;font-size:14px;line-height:1;">＋</span>新增行</button>
+                  <button onClick="{{ onShowAddRow }}" style="display:flex;align-items:center;gap:5px;background:#0f0f0f;color:#fafafa;border:1px solid #363636;border-radius:6px;padding:5px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;">{{ L_addRow }}</button>
                 </sc-if>
                 <div style="display:flex;align-items:center;gap:2px;">
                   <button onClick="{{ onPrev }}" style="{{ prevStyle }}">‹</button>
                   <span style="font-size:12px;color:#b4b4b4;font-family:'Source Code Pro',Menlo,monospace;padding:0 6px;">{{ pageInfo }}</span>
                   <button onClick="{{ onNext }}" style="{{ nextStyle }}">›</button>
-                  <input value="{{ pageInput }}" onChange="{{ onPageInputChange }}" onKeyDown="{{ onPageInputKey }}" placeholder="跳转" style="width:48px;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:6px;padding:5px 6px;color:#fafafa;font-size:12px;text-align:center;font-family:'Source Code Pro',Menlo,monospace;margin-left:4px;" style-focus="border-color:#3ecf8e;">
+                  <input value="{{ pageInput }}" onChange="{{ onPageInputChange }}" onKeyDown="{{ onPageInputKey }}" placeholder="{{ L_jumpTo }}" style="width:48px;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:6px;padding:5px 6px;color:#fafafa;font-size:12px;text-align:center;font-family:'Source Code Pro',Menlo,monospace;margin-left:4px;" style-focus="border-color:#3ecf8e;">
                 </div>
               </div>
 
               <!-- add row form -->
               <sc-if value="{{ showAddRow }}" hint-placeholder-val="{{ false }}">
                 <div style="flex:none;padding:12px 14px;background:#1b1b1b;border-bottom:1px solid #2e2e2e;">
-                  <div style="font-size:12px;color:#898989;margin-bottom:8px;font-family:'Source Code Pro',Menlo,monospace;letter-spacing:1.2px;text-transform:uppercase;">新增行 · 留空为 NULL</div>
+                  <div style="font-size:12px;color:#898989;margin-bottom:8px;font-family:'Source Code Pro',Menlo,monospace;letter-spacing:1.2px;text-transform:uppercase;">{{ L_addRowTitle }}</div>
                   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
                     <sc-for list="{{ addRowCells }}" as="c" hint-placeholder-count="0">
                       <div style="display:flex;flex-direction:column;gap:3px;">
@@ -159,8 +180,8 @@ input:focus,textarea:focus{outline:none;}
                       </div>
                     </sc-for>
                     <div style="display:flex;gap:6px;margin-left:6px;">
-                      <button onClick="{{ onCommitAddRow }}" style="background:#3ecf8e;color:#0f0f0f;border:none;border-radius:6px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;">插入</button>
-                      <button onClick="{{ onCancelAddRow }}" style="background:transparent;color:#b4b4b4;border:1px solid #363636;border-radius:6px;padding:6px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;">取消</button>
+                      <button onClick="{{ onCommitAddRow }}" style="background:#3ecf8e;color:#0f0f0f;border:none;border-radius:6px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;">{{ L_insert }}</button>
+                      <button onClick="{{ onCancelAddRow }}" style="background:transparent;color:#b4b4b4;border:1px solid #363636;border-radius:6px;padding:6px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;">{{ L_cancel }}</button>
                     </div>
                   </div>
                 </div>
@@ -188,7 +209,7 @@ input:focus,textarea:focus{outline:none;}
                           </div>
                           <sc-if value="{{ col.filterOpen }}" hint-placeholder-val="{{ false }}">
                             <div style="padding:0 8px 8px;">
-                              <input value="{{ col.filterValue }}" onChange="{{ col.onFilterChange }}" placeholder="筛选此列…" style="width:100%;background:#171717;border:1px solid #2e2e2e;border-radius:5px;padding:4px 7px;color:#fafafa;font-size:11.5px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
+                              <input value="{{ col.filterValue }}" onChange="{{ col.onFilterChange }}" placeholder="{{ L_filterCol }}" style="width:100%;background:#171717;border:1px solid #2e2e2e;border-radius:5px;padding:4px 7px;color:#fafafa;font-size:11.5px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
                             </div>
                           </sc-if>
                         </th>
@@ -216,7 +237,7 @@ input:focus,textarea:focus{outline:none;}
                   </tbody>
                 </table>
                 <sc-if value="{{ emptyData }}" hint-placeholder-val="{{ false }}">
-                  <div style="padding:60px 20px;text-align:center;color:#5a5a5a;font-size:13.5px;">无数据行</div>
+                  <div style="padding:60px 20px;text-align:center;color:#5a5a5a;font-size:13.5px;">{{ L_noData }}</div>
                 </sc-if>
               </div>
             </div>
@@ -226,20 +247,20 @@ input:focus,textarea:focus{outline:none;}
           <sc-if value="{{ showSql }}" hint-placeholder-val="{{ false }}">
             <div style="flex:1;display:flex;flex-direction:column;min-height:0;padding:14px;gap:12px;overflow:auto;">
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <textarea value="{{ sqlText }}" onChange="{{ onSqlChange }}" onKeyDown="{{ onSqlKey }}" spellcheck="false" placeholder="输入 SQL，Ctrl+Enter 执行…" style="width:100%;min-height:160px;resize:vertical;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:8px;padding:12px 14px;color:#fafafa;font-size:13.5px;font-family:'Source Code Pro',Menlo,monospace;line-height:1.55;" style-focus="border-color:#3ecf8e;"></textarea>
+                <textarea value="{{ sqlText }}" onChange="{{ onSqlChange }}" onKeyDown="{{ onSqlKey }}" spellcheck="false" placeholder="{{ L_sqlPlaceholder }}" style="width:100%;min-height:160px;resize:vertical;background:#0f0f0f;border:1px solid #2e2e2e;border-radius:8px;padding:12px 14px;color:#fafafa;font-size:13.5px;font-family:'Source Code Pro',Menlo,monospace;line-height:1.55;" style-focus="border-color:#3ecf8e;"></textarea>
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <button onClick="{{ onRunSql }}" style="display:flex;align-items:center;gap:7px;background:#3ecf8e;color:#0f0f0f;border:none;border-radius:9999px;padding:7px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">运行 <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:10.5px;opacity:0.7;">⌘↵</span></button>
-                  <button onClick="{{ onClearSql }}" style="background:transparent;color:#b4b4b4;border:1px solid #363636;border-radius:9999px;padding:7px 16px;font-size:13px;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;">清空</button>
+                  <button onClick="{{ onRunSql }}" style="display:flex;align-items:center;gap:7px;background:#3ecf8e;color:#0f0f0f;border:none;border-radius:9999px;padding:7px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">{{ L_run }} <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:10.5px;opacity:0.7;">⌘↵</span></button>
+                  <button onClick="{{ onClearSql }}" style="background:transparent;color:#b4b4b4;border:1px solid #363636;border-radius:9999px;padding:7px 16px;font-size:13px;cursor:pointer;font-family:inherit;" style-hover="border-color:#4d4d4d;">{{ L_clear }}</button>
                   <div style="flex:1;"></div>
                   <sc-if value="{{ hasSqlResult }}" hint-placeholder-val="{{ false }}">
-                    <button onClick="{{ onExportCsv }}" style="background:transparent;color:#3ecf8e;border:1px solid rgba(62,207,142,0.3);border-radius:6px;padding:6px 14px;font-size:12.5px;cursor:pointer;font-family:inherit;" style-hover="background:rgba(62,207,142,0.06);">导出 CSV</button>
+                    <button onClick="{{ onExportCsv }}" style="background:transparent;color:#3ecf8e;border:1px solid rgba(62,207,142,0.3);border-radius:6px;padding:6px 14px;font-size:12.5px;cursor:pointer;font-family:inherit;" style-hover="background:rgba(62,207,142,0.06);">{{ L_exportCsv }}</button>
                   </sc-if>
                 </div>
               </div>
 
               <sc-if value="{{ hasHistory }}" hint-placeholder-val="{{ false }}">
                 <div>
-                  <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin-bottom:7px;">执行历史</div>
+                  <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin-bottom:7px;">{{ L_history }}</div>
                   <div style="display:flex;flex-direction:column;gap:4px;">
                     <sc-for list="{{ sqlHistory }}" as="h" hint-placeholder-count="0">
                       <div onClick="{{ h.onClick }}" title="{{ h.full }}" style="font-family:'Source Code Pro',Menlo,monospace;font-size:12px;color:#b4b4b4;background:#0f0f0f;border:1px solid #242424;border-radius:6px;padding:6px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" style-hover="border-color:#363636;color:#fafafa;">{{ h.text }}</div>
@@ -287,7 +308,7 @@ input:focus,textarea:focus{outline:none;}
 
     <!-- SCHEMA PANEL -->
     <sc-if value="{{ schemaVisible }}" hint-placeholder-val="{{ false }}">
-      <div style="width:260px;flex:none;background:#0f0f0f;border-left:1px solid #2e2e2e;display:flex;flex-direction:column;min-height:0;">
+      <div class="schema-panel" style="width:260px;flex:none;background:#0f0f0f;border-left:1px solid #2e2e2e;display:flex;flex-direction:column;min-height:0;">
         <div style="flex:none;display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #242424;">
           <span style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;">Schema</span>
           <span style="font-size:13px;font-weight:500;color:#fafafa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ schemaTableName }}</span>
@@ -299,14 +320,14 @@ input:focus,textarea:focus{outline:none;}
           <!-- create sql -->
           <div onClick="{{ onToggleCreateSql }}" style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#b4b4b4;margin-bottom:8px;" style-hover="color:#fafafa;">
             <span style="font-size:9px;">{{ createCaret }}</span>
-            <span style="font-family:'Source Code Pro',Menlo,monospace;letter-spacing:0.5px;">CREATE 语句</span>
+            <span style="font-family:'Source Code Pro',Menlo,monospace;letter-spacing:0.5px;">{{ L_createStmt }}</span>
           </div>
           <sc-if value="{{ createSqlExpanded }}" hint-placeholder-val="{{ false }}">
             <pre style="background:#171717;border:1px solid #242424;border-radius:7px;padding:10px;font-family:'Source Code Pro',Menlo,monospace;font-size:11px;color:#b4b4b4;line-height:1.5;white-space:pre-wrap;word-break:break-word;margin:0 0 16px;overflow:auto;max-height:200px;">{{ createSql }}</pre>
           </sc-if>
 
           <!-- columns -->
-          <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin:6px 0 8px;">列 · {{ schemaColCount }}</div>
+          <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin:6px 0 8px;">{{ L_columnsHeader }}</div>
           <div style="display:flex;flex-direction:column;gap:1px;">
             <sc-for list="{{ schemaColumns }}" as="col" hint-placeholder-count="0">
               <div style="padding:7px 8px;border:1px solid #1c1c1c;border-radius:6px;background:#141414;">
@@ -326,7 +347,7 @@ input:focus,textarea:focus{outline:none;}
 
           <!-- indexes -->
           <sc-if value="{{ hasIndexes }}" hint-placeholder-val="{{ false }}">
-            <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin:18px 0 8px;">索引 · {{ schemaIdxCount }}</div>
+            <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin:18px 0 8px;">{{ L_indexesHeader }}</div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <sc-for list="{{ schemaIndexes }}" as="idx" hint-placeholder-count="0">
                 <div style="padding:7px 8px;border:1px solid #1c1c1c;border-radius:6px;background:#141414;">
@@ -343,9 +364,9 @@ input:focus,textarea:focus{outline:none;}
           <!-- ALTER -->
           <sc-if value="{{ canEdit }}" hint-placeholder-val="{{ false }}">
             <div style="margin-top:20px;padding-top:16px;border-top:1px solid #242424;">
-              <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin-bottom:10px;">ALTER TABLE · 新增列</div>
+              <div style="font-family:'Source Code Pro',Menlo,monospace;font-size:10px;letter-spacing:1.2px;color:#898989;text-transform:uppercase;margin-bottom:10px;">{{ L_alterTitle }}</div>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <input value="{{ alterName }}" onChange="{{ onAlterName }}" placeholder="列名" style="width:100%;background:#171717;border:1px solid #2e2e2e;border-radius:6px;padding:6px 9px;color:#fafafa;font-size:12.5px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
+                <input value="{{ alterName }}" onChange="{{ onAlterName }}" placeholder="{{ L_colName }}" style="width:100%;background:#171717;border:1px solid #2e2e2e;border-radius:6px;padding:6px 9px;color:#fafafa;font-size:12.5px;font-family:inherit;" style-focus="border-color:#3ecf8e;">
                 <select value="{{ alterType }}" onChange="{{ onAlterType }}" style="width:100%;background:#171717;border:1px solid #2e2e2e;border-radius:6px;padding:6px 9px;color:#fafafa;font-size:12.5px;font-family:inherit;cursor:pointer;">
                   <option value="TEXT">TEXT</option>
                   <option value="INTEGER">INTEGER</option>
@@ -354,9 +375,9 @@ input:focus,textarea:focus{outline:none;}
                   <option value="NUMERIC">NUMERIC</option>
                 </select>
                 <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:#b4b4b4;cursor:pointer;">
-                  <input type="checkbox" checked="{{ alterNotNull }}" onChange="{{ onAlterNotNull }}" style="cursor:pointer;accent-color:#3ecf8e;">NOT NULL（默认空字符串）
+                  <input type="checkbox" checked="{{ alterNotNull }}" onChange="{{ onAlterNotNull }}" style="cursor:pointer;accent-color:#3ecf8e;">{{ L_notNull }}
                 </label>
-                <button onClick="{{ onAddColumn }}" style="background:#0f0f0f;color:#3ecf8e;border:1px solid rgba(62,207,142,0.3);border-radius:6px;padding:7px;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit;" style-hover="background:rgba(62,207,142,0.06);">执行 ALTER TABLE</button>
+                <button onClick="{{ onAddColumn }}" style="background:#0f0f0f;color:#3ecf8e;border:1px solid rgba(62,207,142,0.3);border-radius:6px;padding:7px;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit;" style-hover="background:rgba(62,207,142,0.06);">{{ L_execAlter }}</button>
                 <sc-if value="{{ alterError }}" hint-placeholder-val="{{ false }}">
                   <div style="color:#f5685e;font-size:11.5px;font-family:'Source Code Pro',Menlo,monospace;line-height:1.4;">{{ alterError }}</div>
                 </sc-if>
@@ -370,6 +391,117 @@ input:focus,textarea:focus{outline:none;}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
+const LANG = {
+  en: {
+    openFile: 'Open File',
+    exportSqlite: 'Export .sqlite',
+    searchTables: 'Search tables…',
+    tablesHeader: n => `Tables · ${n}`,
+    viewsHeader: n => `Views · ${n}`,
+    noTablesMatch: 'No matching tables',
+    dropHere: 'Drop SQLite file here',
+    dropSubtitle: 'or click to browse · .sqlite / .db / .sqlite3',
+    loading: 'Loading database…',
+    engineReady: 'Engine ready · sql.js 1.10.2',
+    engineLoading: 'Engine loading…',
+    tabData: 'Data Browser',
+    tabSql: 'SQL Editor',
+    schemaBtn: 'Schema',
+    unsaved: 'Unsaved',
+    unsavedBanner: 'Data modified, not yet saved to file.',
+    saveDownload: 'Save & Download',
+    searchAll: 'Search all columns…',
+    deleteSelected: n => `Delete selected (${n})`,
+    addRow: '+ Add Row',
+    addRowTitle: 'Add Row · leave blank for NULL',
+    insert: 'Insert',
+    cancel: 'Cancel',
+    noData: 'No data rows',
+    sqlPlaceholder: 'Enter SQL, Ctrl+Enter to run…',
+    run: 'Run',
+    clear: 'Clear',
+    exportCsv: 'Export CSV',
+    history: 'History',
+    createStmt: 'CREATE Statement',
+    columnsHeader: n => `Columns · ${n}`,
+    indexesHeader: n => `Indexes · ${n}`,
+    alterTitle: 'ALTER TABLE · Add Column',
+    colName: 'Column name',
+    notNull: 'NOT NULL (default empty string)',
+    execAlter: 'Execute ALTER TABLE',
+    rangeText: (s, e, t) => `Rows ${s}–${e} of ${t}`,
+    rowsReturned: n => `Returned ${n} rows`,
+    rowsAffected: n => `Success · ${n} rows affected`,
+    confirmDelete: n => `Delete ${n} selected rows? This cannot be undone.`,
+    confirmAlter: sql => `Confirm DDL:\n\n${sql}`,
+    errNotReady: 'Engine not ready, please wait.',
+    errInvalidDb: 'Not a valid SQLite database file.',
+    errReadFail: 'Failed to read file.',
+    errTimeout: 'SQLite engine load timeout.',
+    errLoadFail: 'SQLite engine failed to load, check your network.',
+    errColName: 'Please enter a column name.',
+    noCreateSql: '(No CREATE statement)',
+    langToggle: '中文',
+    filterCol: 'Filter this column…',
+    jumpTo: 'Go',
+    noFileOpen: 'No file open',
+  },
+  zh: {
+    openFile: '打开新文件',
+    exportSqlite: '导出 .sqlite',
+    searchTables: '搜索表…',
+    tablesHeader: n => `Tables · ${n}`,
+    viewsHeader: n => `Views · ${n}`,
+    noTablesMatch: '无匹配的表',
+    dropHere: '拖拽 SQLite 文件到此处',
+    dropSubtitle: '或点击选择文件 · 支持 .sqlite / .db / .sqlite3',
+    loading: '正在加载数据库…',
+    engineReady: '引擎就绪 · sql.js 1.10.2',
+    engineLoading: '引擎加载中…',
+    tabData: '数据浏览',
+    tabSql: 'SQL 编辑器',
+    schemaBtn: '结构',
+    unsaved: '未保存',
+    unsavedBanner: '数据已修改，尚未保存到文件。',
+    saveDownload: '保存并下载',
+    searchAll: '搜索全部列…',
+    deleteSelected: n => `删除选中 (${n})`,
+    addRow: '＋新增行',
+    addRowTitle: '新增行 · 留空为 NULL',
+    insert: '插入',
+    cancel: '取消',
+    noData: '无数据行',
+    sqlPlaceholder: '输入 SQL，Ctrl+Enter 执行…',
+    run: '运行',
+    clear: '清空',
+    exportCsv: '导出 CSV',
+    history: '执行历史',
+    createStmt: 'CREATE 语句',
+    columnsHeader: n => `列 · ${n}`,
+    indexesHeader: n => `索引 · ${n}`,
+    alterTitle: 'ALTER TABLE · 新增列',
+    colName: '列名',
+    notNull: 'NOT NULL（默认空字符串）',
+    execAlter: '执行 ALTER TABLE',
+    rangeText: (s, e, t) => `第 ${s}–${e} 行，共 ${t} 行`,
+    rowsReturned: n => `返回 ${n} 行`,
+    rowsAffected: n => `执行成功 · ${n} 行受影响`,
+    confirmDelete: n => `确认删除选中的 ${n} 行？此操作不可撤销。`,
+    confirmAlter: sql => `确认执行 DDL：\n\n${sql}`,
+    errNotReady: '引擎尚未就绪，请稍候。',
+    errInvalidDb: '不是有效的 SQLite 数据库文件。',
+    errReadFail: '文件读取失败。',
+    errTimeout: 'SQLite 引擎加载超时。',
+    errLoadFail: 'SQLite 引擎加载失败，请检查网络。',
+    errColName: '请输入列名。',
+    noCreateSql: '（无 CREATE 语句）',
+    langToggle: 'English',
+    filterCol: '筛选此列…',
+    jumpTo: '跳转',
+    noFileOpen: '未打开文件',
+  },
+};
+
 class Component extends DCLogic {
   state = {
     ready: false, loading: false, dbLoaded: false,
@@ -388,7 +520,15 @@ class Component extends DCLogic {
     alterName: '', alterType: 'TEXT', alterNotNull: false, alterError: null,
     sqlText: 'SELECT name, type FROM sqlite_master\nWHERE type IN (\'table\',\'view\');',
     sqlResultColumns: [], sqlResultRows: [], sqlError: null, sqlMessage: '', sqlHistory: [],
+    lang: 'en',
+    mobileSidebarOpen: false,
   };
+
+  t(key, ...args) {
+    const tr = LANG[this.state.lang] || LANG.en;
+    const entry = tr[key];
+    return typeof entry === 'function' ? entry(...args) : (entry != null ? entry : key);
+  }
 
   componentDidMount() { this.initEngine(); }
 
@@ -396,11 +536,11 @@ class Component extends DCLogic {
     if (window.initSqlJs) {
       window.initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}` })
         .then(SQL => { this.SQL = SQL; this.setState({ ready: true }); })
-        .catch(() => this.setState({ loadError: 'SQLite 引擎加载失败，请检查网络。' }));
+        .catch(() => this.setState({ loadError: this.t('errLoadFail') }));
     } else {
       this._tries = (this._tries || 0) + 1;
       if (this._tries < 80) setTimeout(() => this.initEngine(), 150);
-      else this.setState({ loadError: 'SQLite 引擎加载超时。' });
+      else this.setState({ loadError: this.t('errTimeout') });
     }
   }
 
@@ -412,7 +552,7 @@ class Component extends DCLogic {
 
   loadFile(file) {
     if (!file) return;
-    if (!this.SQL) { this.setState({ loadError: '引擎尚未就绪，请稍候。' }); return; }
+    if (!this.SQL) { this.setState({ loadError: this.t('errNotReady') }); return; }
     this.setState({ loading: true, loadError: null });
     const reader = new FileReader();
     reader.onload = () => {
@@ -427,10 +567,10 @@ class Component extends DCLogic {
         if (first) this.selectTable(first.name, first.type);
         else this.setState({ selectedTable: null, columns: [], rows: [], totalRows: 0 });
       } catch (e) {
-        this.setState({ loading: false, loadError: '不是有效的 SQLite 数据库文件。' });
+        this.setState({ loading: false, loadError: this.t('errInvalidDb') });
       }
     };
-    reader.onerror = () => this.setState({ loading: false, loadError: '文件读取失败。' });
+    reader.onerror = () => this.setState({ loading: false, loadError: this.t('errReadFail') });
     reader.readAsArrayBuffer(file);
   }
 
@@ -461,6 +601,7 @@ class Component extends DCLogic {
       selectedTable: name, selectedType: type, canEdit, columns: cols,
       page: 1, sortCol: null, sortDir: 'asc', globalSearch: '', colFilters: {}, openFilter: null,
       selectedRows: new Set(), editingCell: null, showAddRow: false, addRowValues: {}, dataError: null, pageInput: '',
+      mobileSidebarOpen: false,
     }, () => { this.loadData(); this.loadSchema(name); });
   }
 
@@ -561,7 +702,7 @@ class Component extends DCLogic {
     const idx = [...this.state.selectedRows];
     if (!idx.length) return;
     const ids = idx.map(i => this.state.rows[i][0]);
-    if (!window.confirm('确认删除选中的 ' + ids.length + ' 行？此操作不可撤销。')) return;
+    if (!window.confirm(this.t('confirmDelete', ids.length))) return;
     try {
       this.db.run('DELETE FROM ' + this.q(this.state.selectedTable) + ' WHERE rowid IN (' + ids.map(() => '?').join(',') + ')', ids);
       this.setState({ isDirty: true, selectedRows: new Set() }, () => { this.refreshTables(); this.loadData(); });
@@ -581,10 +722,10 @@ class Component extends DCLogic {
 
   addColumn() {
     const name = this.state.alterName.trim();
-    if (!name) { this.setState({ alterError: '请输入列名。' }); return; }
+    if (!name) { this.setState({ alterError: this.t('errColName') }); return; }
     let sql = 'ALTER TABLE ' + this.q(this.state.selectedTable) + ' ADD COLUMN ' + this.q(name) + ' ' + this.state.alterType;
     if (this.state.alterNotNull) sql += " NOT NULL DEFAULT ''";
-    if (!window.confirm('确认执行 DDL：\n\n' + sql)) return;
+    if (!window.confirm(this.t('confirmAlter', sql))) return;
     try {
       this.db.run(sql);
       this.setState({ alterName: '', alterNotNull: false, alterError: null, isDirty: true });
@@ -602,10 +743,10 @@ class Component extends DCLogic {
       const res = this.db.exec(sql);
       if (res.length) {
         const last = res[res.length - 1];
-        this.setState({ sqlResultColumns: last.columns, sqlResultRows: last.values, sqlError: null, sqlMessage: '返回 ' + last.values.length + ' 行' });
+        this.setState({ sqlResultColumns: last.columns, sqlResultRows: last.values, sqlError: null, sqlMessage: this.t('rowsReturned', last.values.length) });
       } else {
         const ch = this.db.getRowsModified();
-        this.setState({ sqlResultColumns: [], sqlResultRows: [], sqlError: null, sqlMessage: '执行成功 · ' + ch + ' 行受影响', isDirty: true });
+        this.setState({ sqlResultColumns: [], sqlResultRows: [], sqlError: null, sqlMessage: this.t('rowsAffected', ch), isDirty: true });
         this.refreshTables();
         if (this.state.selectedTable) { this.loadSchema(this.state.selectedTable); this.loadData(); }
       }
@@ -735,8 +876,9 @@ class Component extends DCLogic {
       onOpenClick: () => this.pickFile(),
       onExport: () => this.save(),
       hasFile: !!s.fileName,
-      fileNameDisplay: s.fileName || '未打开文件',
+      fileNameDisplay: s.fileName || this.t('noFileOpen'),
       fileSize: s.fileSize, isDirty: s.isDirty,
+      onToggleLang: () => this.setState({ lang: s.lang === 'en' ? 'zh' : 'en' }),
 
       // sidebar
       tableSearch: s.tableSearch, onTableSearch: (e) => this.setState({ tableSearch: e.target.value }),
@@ -747,7 +889,7 @@ class Component extends DCLogic {
       // dropzone / state
       notDbLoaded: !s.dbLoaded, dbLoaded: s.dbLoaded,
       loading: s.loading, loadError: s.loadError,
-      engineStatus: s.ready ? '引擎就绪 · sql.js 1.10.2' : '引擎加载中…',
+      engineStatus: s.ready ? this.t('engineReady') : this.t('engineLoading'),
       dropzoneStyle: 'display:flex;flex-direction:column;align-items:center;text-align:center;border:1.5px dashed #363636;border-radius:14px;padding:52px 64px;background:#1a1a1a;cursor:pointer;max-width:460px;',
       onDrop: (e) => { e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) this.loadFile(f); },
       onDragOver: (e) => e.preventDefault(),
@@ -768,7 +910,7 @@ class Component extends DCLogic {
       allSelected: s.rows.length > 0 && s.selectedRows.size === s.rows.length,
       onToggleAll: () => this.toggleAll(),
       globalSearch: s.globalSearch, onGlobalSearch: (e) => this.setGlobalSearch(e.target.value),
-      rangeText: '第 ' + start + '–' + end + ' 行，共 ' + total + ' 行',
+      rangeText: this.t('rangeText', start, end, total),
       pageInfo: s.page + ' / ' + pages,
       onPrev: () => this.prevPage(), onNext: () => this.nextPage(),
       prevStyle: pgBtn(s.page > 1), nextStyle: pgBtn(s.page < pages),
@@ -795,7 +937,7 @@ class Component extends DCLogic {
 
       // schema
       schemaTableName: s.schemaTableName,
-      createSql: s.createSql || '（无 CREATE 语句）',
+      createSql: s.createSql || this.t('noCreateSql'),
       createSqlExpanded: s.createSqlExpanded,
       createCaret: s.createSqlExpanded ? '▼' : '▶',
       onToggleCreateSql: () => this.setState({ createSqlExpanded: !s.createSqlExpanded }),
@@ -805,6 +947,50 @@ class Component extends DCLogic {
       alterType: s.alterType, onAlterType: (e) => this.setState({ alterType: e.target.value }),
       alterNotNull: s.alterNotNull, onAlterNotNull: (e) => this.setState({ alterNotNull: e.target.checked }),
       onAddColumn: () => this.addColumn(), alterError: s.alterError,
+
+      // mobile sidebar
+      mobileSidebarClass: s.mobileSidebarOpen ? 'open' : '',
+      onToggleSidebar: () => this.setState({ mobileSidebarOpen: !s.mobileSidebarOpen }),
+      onCloseSidebar: () => this.setState({ mobileSidebarOpen: false }),
+
+      // i18n strings for template
+      L_openFile: this.t('openFile'),
+      L_exportSqlite: this.t('exportSqlite'),
+      L_searchTables: this.t('searchTables'),
+      L_tablesHeader: this.t('tablesHeader', tablesList.length),
+      L_viewsHeader: this.t('viewsHeader', viewsList.length),
+      L_noTablesMatch: this.t('noTablesMatch'),
+      L_dropHere: this.t('dropHere'),
+      L_dropSubtitle: this.t('dropSubtitle'),
+      L_loading: this.t('loading'),
+      L_tabData: this.t('tabData'),
+      L_tabSql: this.t('tabSql'),
+      L_schemaBtn: this.t('schemaBtn'),
+      L_unsaved: this.t('unsaved'),
+      L_unsavedBanner: this.t('unsavedBanner'),
+      L_saveDownload: this.t('saveDownload'),
+      L_searchAll: this.t('searchAll'),
+      L_deleteSelected: this.t('deleteSelected', s.selectedRows.size),
+      L_addRow: this.t('addRow'),
+      L_addRowTitle: this.t('addRowTitle'),
+      L_insert: this.t('insert'),
+      L_cancel: this.t('cancel'),
+      L_noData: this.t('noData'),
+      L_sqlPlaceholder: this.t('sqlPlaceholder'),
+      L_run: this.t('run'),
+      L_clear: this.t('clear'),
+      L_exportCsv: this.t('exportCsv'),
+      L_history: this.t('history'),
+      L_createStmt: this.t('createStmt'),
+      L_columnsHeader: this.t('columnsHeader', schemaColumns.length),
+      L_indexesHeader: this.t('indexesHeader', s.schemaIndexes.length),
+      L_alterTitle: this.t('alterTitle'),
+      L_colName: this.t('colName'),
+      L_notNull: this.t('notNull'),
+      L_execAlter: this.t('execAlter'),
+      L_langToggle: this.t('langToggle'),
+      L_filterCol: this.t('filterCol'),
+      L_jumpTo: this.t('jumpTo'),
     };
   }
 }
